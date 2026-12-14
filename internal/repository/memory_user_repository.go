@@ -2,8 +2,9 @@ package repository
 
 import (
 	"context"
+	"crypto/rand"
+	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -13,15 +14,13 @@ import (
 var _ model.IUserRepository = (*MemoryUserRepository)(nil)
 
 type MemoryUserRepository struct {
-	mu     sync.RWMutex
-	users  map[string]model.User
-	nextID int
+	mu    sync.RWMutex
+	users map[string]model.User
 }
 
 func NewMemoryUserRepository() *MemoryUserRepository {
 	return &MemoryUserRepository{
-		users:  make(map[string]model.User),
-		nextID: 1,
+		users: make(map[string]model.User),
 	}
 }
 
@@ -33,8 +32,11 @@ func (r *MemoryUserRepository) Create(ctx context.Context, u model.User) (model.
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	u.ID = strconv.Itoa(r.nextID)
-	r.nextID++
+	id, err := newUUID()
+	if err != nil {
+		return model.User{}, err
+	}
+	u.ID = id
 	r.users[u.ID] = u
 	return u, nil
 }
@@ -52,11 +54,19 @@ func (r *MemoryUserRepository) List(ctx context.Context) ([]model.User, error) {
 		out = append(out, u)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		a, _ := strconv.Atoi(out[i].ID)
-		b, _ := strconv.Atoi(out[j].ID)
-		return a < b
+		return out[i].ID < out[j].ID
 	})
 	return out, nil
+}
+
+func newUUID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
 }
 
 func (r *MemoryUserRepository) ListPage(ctx context.Context, q model.UserListQuery) (model.UserPage, error) {
