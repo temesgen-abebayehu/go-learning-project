@@ -1,0 +1,28 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Air and local build output
+/tmp/
+/bin/
+*.exe
+*.out
+*.test
+
+# Test and coverage output
+coverage.out
+coverage.html
+
+# Local Go caches
+.gocache/
+.gocache-*/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+task.txt
