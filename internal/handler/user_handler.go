@@ -16,9 +16,9 @@ const maxBodyBytes = 1 << 20
 
 type Handler struct {
 	svc      model.IUserService
-	auth     model.AuthService
+	auth     model.IAuthService
 	tokens   *security.TokenManager
-	sessions model.SessionStore
+	sessions model.ISessionStore
 	log      *log.Logger
 }
 
@@ -29,26 +29,12 @@ func New(svc model.IUserService, logger *log.Logger) *Handler {
 	return &Handler{svc: svc, log: logger}
 }
 
-func NewWithAuth(svc model.IUserService, auth model.AuthService, tokens *security.TokenManager, sessions model.SessionStore, logger *log.Logger) *Handler {
+func NewWithAuth(svc model.IUserService, auth model.IAuthService, tokens *security.TokenManager, sessions model.ISessionStore, logger *log.Logger) *Handler {
 	h := New(svc, logger)
 	h.auth = auth
 	h.tokens = tokens
 	h.sessions = sessions
 	return h
-}
-
-func decode[T any](w http.ResponseWriter, r *http.Request) (T, error) {
-	var zero T
-
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
-
-	var v T
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&v); err != nil {
-		return zero, fmt.Errorf("invalid request body: %w", err)
-	}
-	return v, nil
 }
 
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +70,7 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, dto.NewUserResponse(u))
 }
 
-func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) { 
+func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	actor, ok := identityFromContext(r.Context())
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "authentication required")
@@ -163,6 +149,24 @@ func (h *Handler) DemoteUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, dto.NewUserResponse(u))
 }
 
+func Health(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, dto.HealthResponse{Status: "ok"})
+}
+
+func decode[T any](w http.ResponseWriter, r *http.Request) (T, error) {
+	var zero T
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+
+	var v T
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return zero, fmt.Errorf("invalid request body: %w", err)
+	}
+	return v, nil
+}
+
 func parseUserListQuery(r *http.Request) (model.UserListQuery, error) {
 	q := r.URL.Query()
 	result := model.UserListQuery{Page: 1, PageSize: 20, Email: q.Get("email"), Sort: q.Get("sort"), Order: q.Get("order")}
@@ -191,7 +195,4 @@ func parseUserListQuery(r *http.Request) (model.UserListQuery, error) {
 		return result, fmt.Errorf("page_size must not exceed 100")
 	}
 	return result, nil
-}
-func Health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, dto.HealthResponse{Status: "ok"})
 }

@@ -11,12 +11,7 @@ import (
 
 type identityContextKey struct{}
 
-func identityFromContext(ctx context.Context) (model.AuthenticatedUser, bool) {
-	v, ok := ctx.Value(identityContextKey{}).(model.AuthenticatedUser)
-	return v, ok
-}
-
-func RequireAuth(tokens *security.TokenManager, sessions model.SessionStore, next http.Handler) http.Handler {
+func RequireAuth(tokens *security.TokenManager, sessions model.ISessionStore, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if tokens == nil || sessions == nil {
 			writeError(w, http.StatusNotImplemented, "authentication is not configured")
@@ -55,4 +50,9 @@ func RequireRole(role string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func identityFromContext(ctx context.Context) (model.AuthenticatedUser, bool) {
+	v, ok := ctx.Value(identityContextKey{}).(model.AuthenticatedUser)
+	return v, ok
 }

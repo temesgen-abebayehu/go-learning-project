@@ -61,10 +61,6 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, authResponse(result))
 }
 
-func authResponse(result model.AuthResult) dto.AuthResponse {
-	return dto.AuthResponse{AccessToken: result.AccessToken, RefreshToken: result.RefreshToken, TokenType: result.TokenType, ExpiresIn: result.ExpiresIn, RefreshExpiresIn: result.RefreshExpiresIn, User: dto.NewUserResponse(result.User)}
-}
-
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
 		writeError(w, http.StatusNotImplemented, "authentication is not configured")
@@ -80,4 +76,8 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func authResponse(result model.AuthResult) dto.AuthResponse {
+	return dto.AuthResponse{AccessToken: result.AccessToken, RefreshToken: result.RefreshToken, TokenType: result.TokenType, ExpiresIn: result.ExpiresIn, RefreshExpiresIn: result.RefreshExpiresIn, User: dto.NewUserResponse(result.User)}
 }

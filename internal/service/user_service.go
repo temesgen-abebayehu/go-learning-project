@@ -12,10 +12,10 @@ var _ model.IUserService = (*UserService)(nil)
 
 type UserService struct {
 	repo     model.IUserRepository
-	sessions model.SessionStore
+	sessions model.ISessionStore
 }
 
-func NewUserService(repo model.IUserRepository, sessions model.SessionStore) *UserService {
+func NewUserService(repo model.IUserRepository, sessions model.ISessionStore) *UserService {
 	return &UserService{repo: repo, sessions: sessions}
 }
 
@@ -23,14 +23,14 @@ func (s *UserService) List(ctx context.Context, query model.UserListQuery, actor
 	if actor.Role != model.RoleAdmin {
 		return model.UserPage{}, model.ErrForbidden
 	}
-	return s.repo.ListPage(ctx, query)
+	return s.repo.ListUsersPage(ctx, query)
 }
 
 func (s *UserService) Get(ctx context.Context, id string, actor model.AuthenticatedUser) (model.User, error) {
 	if err := authorize(actor, id); err != nil {
 		return model.User{}, err
 	}
-	return s.repo.Get(ctx, id)
+	return s.repo.GetUser(ctx, id)
 }
 
 func (s *UserService) Update(ctx context.Context, id string, u model.User, actor model.AuthenticatedUser) (model.User, error) {
@@ -44,14 +44,14 @@ func (s *UserService) Update(ctx context.Context, id string, u model.User, actor
 	if err := s.emailAvailable(ctx, u.Email, id); err != nil {
 		return model.User{}, err
 	}
-	return s.repo.Update(ctx, id, u)
+	return s.repo.UpdateUser(ctx, id, u)
 }
 
 func (s *UserService) Delete(ctx context.Context, id string, actor model.AuthenticatedUser) error {
 	if err := authorize(actor, id); err != nil {
 		return err
 	}
-	return s.repo.Delete(ctx, id)
+	return s.repo.DeleteUser(ctx, id)
 }
 
 func (s *UserService) Promote(ctx context.Context, id string, actor model.AuthenticatedUser) (model.User, error) {
@@ -61,7 +61,7 @@ func (s *UserService) Promote(ctx context.Context, id string, actor model.Authen
 	if actor.ID == id {
 		return model.User{}, model.ErrCannotChangeOwnRole
 	}
-	u, err := s.repo.UpdateRole(ctx, id, model.RoleAdmin)
+	u, err := s.repo.UpdateUserRole(ctx, id, model.RoleAdmin)
 	if err != nil {
 		return model.User{}, err
 	}
@@ -78,7 +78,7 @@ func (s *UserService) Demote(ctx context.Context, id string, actor model.Authent
 	if actor.ID == id {
 		return model.User{}, model.ErrCannotChangeOwnRole
 	}
-	u, err := s.repo.UpdateRole(ctx, id, model.RoleUser)
+	u, err := s.repo.UpdateUserRole(ctx, id, model.RoleUser)
 	if err != nil {
 		return model.User{}, err
 	}
@@ -96,7 +96,7 @@ func authorize(actor model.AuthenticatedUser, targetID string) error {
 }
 
 func (s *UserService) emailAvailable(ctx context.Context, email, allowedID string) error {
-	existing, err := s.repo.FindByEmail(ctx, email)
+	existing, err := s.repo.FindUserByEmail(ctx, email)
 	if errors.Is(err, model.ErrUserNotFound) {
 		return nil
 	}

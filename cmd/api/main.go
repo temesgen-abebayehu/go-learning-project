@@ -43,10 +43,10 @@ func main() {
 	}
 	defer redisClient.Close()
 
-	repo := repository.NewPostgresUserRepository(db)
+	repo := repository.NewPostgresRepository(db)
 	sessions := repository.NewRedisSessionStore(redisClient)
 	svc := service.NewUserService(repo, sessions)
-	refreshes := repository.NewPostgresRefreshTokenStore(db)
+	refreshes := repo
 	tokens := security.NewTokenManager(cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTExpiration)
 	auth := service.NewAuthService(repo, sessions, refreshes, security.NewPasswordHasher(0), tokens, cfg.SessionTTL)
 	h := handler.NewWithAuth(svc, auth, tokens, sessions, logger)

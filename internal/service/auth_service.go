@@ -13,27 +13,27 @@ import (
 	"practice/internal/model"
 )
 
-var _ model.AuthService = (*AuthService)(nil)
+var _ model.IAuthService = (*AuthService)(nil)
 
-type passwordHasher interface {
+type IPasswordHasher interface {
 	Hash(string) (string, error)
 	Compare(string, string) bool
 }
 
-type tokenManager interface {
+type ITokenManager interface {
 	Create(model.User, string) (string, time.Duration, error)
 }
 
 type AuthService struct {
 	repo       model.IUserRepository
-	sessions   model.SessionStore
-	refreshes  model.RefreshTokenStore
-	hasher     passwordHasher
-	tokens     tokenManager
+	sessions   model.ISessionStore
+	refreshes  model.IRefreshTokenStore
+	hasher     IPasswordHasher
+	tokens     ITokenManager
 	sessionTTL time.Duration
 }
 
-func NewAuthService(repo model.IUserRepository, sessions model.SessionStore, refreshes model.RefreshTokenStore, hasher passwordHasher, tokens tokenManager, sessionTTL time.Duration) *AuthService {
+func NewAuthService(repo model.IUserRepository, sessions model.ISessionStore, refreshes model.IRefreshTokenStore, hasher IPasswordHasher, tokens ITokenManager, sessionTTL time.Duration) *AuthService {
 	return &AuthService{repo: repo, sessions: sessions, refreshes: refreshes, hasher: hasher, tokens: tokens, sessionTTL: sessionTTL}
 }
 
@@ -54,12 +54,12 @@ func (s *AuthService) Register(ctx context.Context, name, email, password string
 		return model.User{}, err
 	}
 	u.PasswordHash = hash
-	return s.repo.Create(ctx, u)
+	return s.repo.CreateUser(ctx, u)
 }
 
 func (s *AuthService) Login(ctx context.Context, email, password string) (model.AuthResult, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
-	u, err := s.repo.FindByEmail(ctx, email)
+	u, err := s.repo.FindUserByEmail(ctx, email)
 	if errors.Is(err, model.ErrUserNotFound) || (err == nil && !s.hasher.Compare(u.PasswordHash, password)) {
 		return model.AuthResult{}, model.ErrInvalidCredentials
 	}
@@ -84,7 +84,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (model.
 		return model.AuthResult{}, err
 	}
 	refreshSession := model.RefreshSession{ID: sessionID, SessionID: sessionID, UserID: u.ID, TokenHash: refreshHash, ExpiresAt: session.ExpiresAt}
-	if err := s.refreshes.Create(ctx, refreshSession); err != nil {
+	if err := s.refreshes.CreateRefreshSession(ctx, refreshSession); err != nil {
 		_ = s.sessions.Delete(ctx, sessionID)
 		return model.AuthResult{}, err
 	}
@@ -96,11 +96,11 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (model.A
 		return model.AuthResult{}, model.ErrUnauthorized
 	}
 	oldHash := hashRefreshToken(refreshToken)
-	oldRefresh, err := s.refreshes.GetActiveByHash(ctx, oldHash)
+	oldRefresh, err := s.refreshes.GetActiveRefreshSessionByHash(ctx, oldHash)
 	if err != nil {
 		return model.AuthResult{}, err
 	}
-	u, err := s.repo.Get(ctx, oldRefresh.UserID)
+	u, err := s.repo.GetUser(ctx, oldRefresh.UserID)
 	if err != nil {
 		return model.AuthResult{}, model.ErrUnauthorized
 	}
@@ -121,7 +121,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (model.A
 		return model.AuthResult{}, err
 	}
 	replacement := model.RefreshSession{ID: newSessionID, SessionID: newSessionID, UserID: u.ID, TokenHash: hashRefreshToken(newRefreshToken), ExpiresAt: newSession.ExpiresAt}
-	if err := s.refreshes.Rotate(ctx, oldHash, replacement); err != nil {
+	if err := s.refreshes.RotateRefreshSession(ctx, oldHash, replacement); err != nil {
 		_ = s.sessions.Delete(ctx, newSessionID)
 		return model.AuthResult{}, err
 	}
@@ -132,11 +132,11 @@ func (s *AuthService) Logout(ctx context.Context, sessionID string) error {
 	if err := s.sessions.Delete(ctx, sessionID); err != nil {
 		return err
 	}
-	return s.refreshes.RevokeBySessionID(ctx, sessionID)
+	return s.refreshes.RevokeRefreshSessionBySessionID(ctx, sessionID)
 }
 
 func (s *AuthService) emailAvailable(ctx context.Context, email string) error {
-	existing, err := s.repo.FindByEmail(ctx, email)
+	existing, err := s.repo.FindUserByEmail(ctx, email)
 	if errors.Is(err, model.ErrUserNotFound) {
 		return nil
 	}

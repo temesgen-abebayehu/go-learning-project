@@ -10,7 +10,7 @@ import (
 	"practice/internal/model"
 )
 
-var _ model.SessionStore = (*RedisSessionStore)(nil)
+var _ model.ISessionStore = (*RedisSessionStore)(nil)
 
 type RedisSessionStore struct{ client *redis.Client }
 
