@@ -1,0 +1,147 @@
+task 1
+Objective:
+Learn Go fundamentals and build a simple RESTful User API using Go without a database. The task focuses on Go syntax, application structure, HTTP handling, validation, and CRUD operations.
+
+Task Breakdown:
+Learn
+- Go syntax, structs, and interfaces.
+- Pointers, slices, and maps.
+- Error handling.
+- Packages and Go modules.
+- context.
+- HTTP methods and REST API concepts.
+- JSON request and response handling.
+- CRUD operations.
+- Request validation.
+- HTTP status codes.
+
+Create a basic Go application with:
+- Go module.
+- Basic HTTP server.
+- Health-check endpoint.
+- User model.
+- In-memory user storage using a Go map.
+- Unique user ID generation.
+
+Implement the following REST API Endpoints:
+- POST   /users
+- GET    /users
+- GET    /users/:id
+- PUT    /users/:id
+- DELETE /users/:id
+
+Implement:
+- Create user.
+- Retrieve all users.
+- Retrieve a user by ID.
+- Update a user.
+- Delete a user.
+- Validate required fields.
+- Handle invalid request bodies.
+- Handle missing users.
+- Return appropriate HTTP status codes and responses.
+
+For this task, use the following folder structure
+cmd/
+internal/
+  handler/
+  service/
+  repository/
+  model/
+Understand and implement the request flow:
+Handler → Service → Repository
+
+The final application should demonstrate a complete flow:
+HTTP Request
+     ↓
+  Handler
+     ↓
+  Service
+     ↓
+ Repository
+     ↓
+ In-Memory Storage
+     ↓
+HTTP Response
+work on this task, we will review it when you finish, and then i will give you another task 2
+
+
+
+
+task 2
+Task 2: PostgreSQL, Authentication (JWT), and Redis
+
+2.1 Objective
+Replace the in-memory storage with PostgreSQL and extend the User API with authentication, authorization, and Redis-based session/token management.
+
+2.2 Task Breakdown
+
+Learn:
+PostgreSQL database fundamentals.
+Relational database concepts.
+Tables, primary keys, and constraints.
+PostgreSQL data types.
+SQL CRUD operations.
+SELECT, INSERT, UPDATE, and DELETE.
+Joins and relationships.
+Indexes.
+Pagination, filtering, and sorting.
+Database transactions.
+Database errors and handling.
+User authentication.
+Password hashing.
+Authentication tokens and sessions.
+Redis and key-value storage.
+Redis TTL and expiration.
+Authentication middleware.
+Authorization and RBAC.
+User ownership and access control.
+
+Do:
+Create a PostgreSQL database and:
+Create a users table.
+Define primary keys and constraints.
+Choose appropriate PostgreSQL data types.
+Connect the Go application to PostgreSQL.
+Create a new PostgreSQL repository while leaving the in-memory repository untouched.
+Implement SQL queries for CRUD operations.
+Handle database errors.
+Add indexes.
+Add pagination.
+Add filtering.
+Add sorting.
+Implement transactions where required.
+
+Secure the User API by implementing:
+User registration.
+User login.
+Secure password hashing.
+Password verification.
+Authentication token or session generation.
+Redis integration.
+Redis-based session/token storage.
+Session expiration using TTL.
+Session retrieval from Redis.
+Authentication middleware.
+Authentication token validation.
+Authenticated user identification.
+Protected endpoints.
+User ownership checks.
+Prevention of unauthorized access to other users' data.
+Basic RBAC (Role Based Access Control,
+admin and user roles.
+
+The final application should demonstrate:
+HTTP Request
+     ↓
+Authentication Middleware
+     ↓
+   Handler
+     ↓
+   Service
+     ↓
+ Repository
+     ↓
+ PostgreSQL
+
+with Redis handling JWT based authentication sessions/tokens.
