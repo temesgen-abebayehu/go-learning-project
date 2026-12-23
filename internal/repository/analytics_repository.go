@@ -1,4 +1,4 @@
-package storage
+package repository
 
 import (
 	"context"
@@ -9,15 +9,15 @@ import (
 	"practice/internal/model"
 )
 
-type AnalyticsStorage struct {
+type AnalyticsRepository struct {
 	queries *db.Queries
 }
 
-func NewAnalyticsStorage(queries *db.Queries) model.IAnalyticsRepository {
-	return &AnalyticsStorage{queries: queries}
+func NewAnalyticsRepository(queries *db.Queries) model.IAnalyticsRepository {
+	return &AnalyticsRepository{queries: queries}
 }
 
-func (s *AnalyticsStorage) GetFinancialSummary(ctx context.Context, userID string, from, to time.Time) (model.FinancialSummary, error) {
+func (s *AnalyticsRepository) GetFinancialSummary(ctx context.Context, userID string, from, to time.Time) (model.FinancialSummary, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return model.FinancialSummary{}, err
@@ -37,7 +37,7 @@ func (s *AnalyticsStorage) GetFinancialSummary(ctx context.Context, userID strin
 	}, nil
 }
 
-func (s *AnalyticsStorage) GetCategorySpending(ctx context.Context, userID string, from, to time.Time) ([]model.CategorySpending, error) {
+func (s *AnalyticsRepository) GetCategorySpending(ctx context.Context, userID string, from, to time.Time) ([]model.CategorySpending, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return nil, err

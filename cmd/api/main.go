@@ -18,7 +18,6 @@ import (
 	"practice/internal/repository"
 	"practice/internal/security"
 	"practice/internal/service"
-	"practice/internal/storage"
 )
 
 func main() {
@@ -49,12 +48,12 @@ func main() {
 	sessions := repository.NewRedisSessionStore(redisClient)
 	svc := service.NewUserService(repo, sessions)
 	queries := dbmodel.New(db)
-	categoryStorage := storage.NewCategoryStorage(queries)
-	transactionStorage := storage.NewTransactionStorage(queries)
-	analyticsStorage := storage.NewAnalyticsStorage(queries)
-	categoryService := service.NewCategoryService(categoryStorage)
-	transactionService := service.NewTransactionService(transactionStorage, categoryStorage)
-	analyticsService := service.NewAnalyticsService(analyticsStorage)
+	categoryRepository := repository.NewCategoryRepository(queries)
+	transactionRepository := repository.NewTransactionRepository(queries)
+	analyticsRepository := repository.NewAnalyticsRepository(queries)
+	categoryService := service.NewCategoryService(categoryRepository)
+	transactionService := service.NewTransactionService(transactionRepository, categoryRepository)
+	analyticsService := service.NewAnalyticsService(analyticsRepository)
 	refreshes := repo
 	tokens := security.NewTokenManager(cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTExpiration)
 	auth := service.NewAuthService(repo, sessions, refreshes, security.NewPasswordHasher(0), tokens, cfg.SessionTTL)

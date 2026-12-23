@@ -4,114 +4,121 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	dbmodel "practice/internal/constant/model/db"
 	"practice/internal/model"
 )
 
-var _ model.IUserRepository = (*PostgresRepository)(nil)
-var _ model.IRefreshTokenStore = (*PostgresRepository)(nil)
-
-type PostgresRepository struct{ db *pgxpool.Pool }
-
-func NewPostgresRepository(db *pgxpool.Pool) *PostgresRepository {
-	return &PostgresRepository{db: db}
+type PostgresRepository struct {
+	pool    *pgxpool.Pool
+	queries *dbmodel.Queries
 }
 
-func (r *PostgresRepository) CreateUser(ctx context.Context, u model.User) (model.User, error) {
-	err := r.db.QueryRow(ctx, `
-		INSERT INTO users (name, email, password_hash, role, age)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id::text, name, email, password_hash, role, age`,
-		u.Name, u.Email, u.PasswordHash, u.Role, u.Age).Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Age)
+func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
+	return &PostgresRepository{pool: pool, queries: dbmodel.New(pool)}
+}
+
+func (r *PostgresRepository) CreateUser(ctx context.Context, user model.User) (model.User, error) {
+	created, err := r.queries.CreateUser(ctx, dbmodel.CreateUserParams{
+		Name: user.Name, Email: user.Email, PasswordHash: user.PasswordHash,
+		Role: user.Role, Age: int32(user.Age),
+	})
 	if err != nil {
-		return model.User{}, translateDBError(err)
+		return model.User{}, translatePostgresError(err)
 	}
-	return u, nil
+	return model.User{ID: created.ID, Name: created.Name, Email: created.Email, PasswordHash: created.PasswordHash, Role: created.Role, Age: int(created.Age)}, nil
 }
 
-func (r *PostgresRepository) ListUsersPage(ctx context.Context, q model.UserListQuery) (model.UserPage, error) {
-	if q.Page < 1 {
-		q.Page = 1
+func (r *PostgresRepository) ListUsersPage(ctx context.Context, query model.UserListQuery) (model.UserPage, error) {
+	if query.Page < 1 {
+		query.Page = 1
 	}
-	if q.PageSize < 1 {
-		q.PageSize = 20
+	if query.PageSize < 1 {
+		query.PageSize = 20
 	}
-	if q.PageSize > 100 {
-		q.PageSize = 100
+	if query.PageSize > 100 {
+		query.PageSize = 100
 	}
-	order := "ASC"
-	if q.Order == "desc" {
-		order = "DESC"
+	if query.Sort == "" {
+		query.Sort = "id"
 	}
-	sortColumn := "id"
-	if q.Sort == "name" {
-		sortColumn = "name"
+	if query.Order == "" {
+		query.Order = "asc"
 	}
-	if q.Sort == "email" {
-		sortColumn = "email"
-	}
-	filter := ""
-	args := []any{}
-	if q.Email != "" {
-		args = append(args, "%"+strings.ToLower(q.Email)+"%")
-		filter = " WHERE lower(email) LIKE $1"
-	}
-	var total int
-	if err := r.db.QueryRow(ctx, "SELECT count(*) FROM users"+filter, args...).Scan(&total); err != nil {
-		return model.UserPage{}, err
-	}
-	args = append(args, q.PageSize, (q.Page-1)*q.PageSize)
-	query := fmt.Sprintf("SELECT id::text, name, email, password_hash, role, age FROM users%s ORDER BY %s %s LIMIT $%d OFFSET $%d", filter, sortColumn, order, len(args)-1, len(args))
-	rows, err := r.db.Query(ctx, query, args...)
+	email := pgtype.Text{String: query.Email, Valid: query.Email != ""}
+	total, err := r.queries.CountUsers(ctx, email)
 	if err != nil {
 		return model.UserPage{}, err
 	}
-	defer rows.Close()
-	users := make([]model.User, 0)
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return model.UserPage{}, err
-		}
-		users = append(users, u)
-	}
-	if err := rows.Err(); err != nil {
+	rows, err := r.queries.ListUsersPage(ctx, dbmodel.ListUsersPageParams{
+		Email: email, Sort: query.Sort, SortOrder: query.Order,
+		OffsetRows: int32((query.Page - 1) * query.PageSize), PageSize: int32(query.PageSize),
+	})
+	if err != nil {
 		return model.UserPage{}, err
 	}
-	totalPages := (total + q.PageSize - 1) / q.PageSize
+	users := make([]model.User, 0, len(rows))
+	for _, row := range rows {
+		users = append(users, model.User{ID: row.ID, Name: row.Name, Email: row.Email, PasswordHash: row.PasswordHash, Role: row.Role, Age: int(row.Age)})
+	}
+	totalPages := (int(total) + query.PageSize - 1) / query.PageSize
 	if totalPages == 0 {
 		totalPages = 1
 	}
-	return model.UserPage{Users: users, Page: q.Page, PageSize: q.PageSize, Total: total, TotalPages: totalPages}, nil
+	return model.UserPage{Users: users, Page: query.Page, PageSize: query.PageSize, Total: int(total), TotalPages: totalPages}, nil
 }
 
 func (r *PostgresRepository) GetUser(ctx context.Context, id string) (model.User, error) {
-	return r.queryUser(ctx, `SELECT id::text, name, email, password_hash, role, age FROM users WHERE id = $1::uuid`, id)
+	userID, err := parseUUID(id)
+	if err != nil {
+		return model.User{}, err
+	}
+	row, err := r.queries.GetUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.User{}, model.ErrUserNotFound
+	}
+	if err != nil {
+		return model.User{}, err
+	}
+	return model.User{ID: row.ID, Name: row.Name, Email: row.Email, PasswordHash: row.PasswordHash, Role: row.Role, Age: int(row.Age)}, nil
 }
 
 func (r *PostgresRepository) FindUserByEmail(ctx context.Context, email string) (model.User, error) {
-	return r.queryUser(ctx, `SELECT id::text, name, email, password_hash, role, age FROM users WHERE lower(email) = lower($1)`, email)
+	row, err := r.queries.FindUserByEmail(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.User{}, model.ErrUserNotFound
+	}
+	if err != nil {
+		return model.User{}, err
+	}
+	return model.User{ID: row.ID, Name: row.Name, Email: row.Email, PasswordHash: row.PasswordHash, Role: row.Role, Age: int(row.Age)}, nil
 }
 
-func (r *PostgresRepository) UpdateUser(ctx context.Context, id string, u model.User) (model.User, error) {
-	err := r.db.QueryRow(ctx, `
-		UPDATE users SET name = $1, email = $2, age = $3, updated_at = NOW()
-		WHERE id = $4::uuid
-		RETURNING id::text, name, email, password_hash, role, age`, u.Name, u.Email, u.Age, id).
-		Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Age)
+func (r *PostgresRepository) UpdateUser(ctx context.Context, id string, user model.User) (model.User, error) {
+	userID, err := parseUUID(id)
 	if err != nil {
-		return model.User{}, translateDBError(err)
+		return model.User{}, err
 	}
-	return u, nil
+	updated, err := r.queries.UpdateUser(ctx, dbmodel.UpdateUserParams{Name: user.Name, Email: user.Email, Age: int32(user.Age), UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.User{}, model.ErrUserNotFound
+	}
+	if err != nil {
+		return model.User{}, translatePostgresError(err)
+	}
+	return model.User{ID: updated.ID, Name: updated.Name, Email: updated.Email, PasswordHash: updated.PasswordHash, Role: updated.Role, Age: int(updated.Age)}, nil
 }
 
 func (r *PostgresRepository) DeleteUser(ctx context.Context, id string) error {
-	result, err := r.db.Exec(ctx, `DELETE FROM users WHERE id = $1::uuid`, id)
+	userID, err := parseUUID(id)
+	if err != nil {
+		return err
+	}
+	result, err := r.queries.DeleteUser(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -122,73 +129,77 @@ func (r *PostgresRepository) DeleteUser(ctx context.Context, id string) error {
 }
 
 func (r *PostgresRepository) UpdateUserRole(ctx context.Context, id, role string) (model.User, error) {
-	var u model.User
-	err := r.db.QueryRow(ctx, `UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2::uuid RETURNING id::text, name, email, password_hash, role, age`, role, id).Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Age)
+	userID, err := parseUUID(id)
+	if err != nil {
+		return model.User{}, err
+	}
+	updated, err := r.queries.UpdateUserRole(ctx, dbmodel.UpdateUserRoleParams{Role: role, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.User{}, model.ErrUserNotFound
 	}
-	return u, err
+	if err != nil {
+		return model.User{}, err
+	}
+	return model.User{ID: updated.ID, Name: updated.Name, Email: updated.Email, PasswordHash: updated.PasswordHash, Role: updated.Role, Age: int(updated.Age)}, nil
 }
 
 func (r *PostgresRepository) CreateRefreshSession(ctx context.Context, session model.RefreshSession) error {
-	_, err := r.db.Exec(ctx, `INSERT INTO refresh_sessions (id, session_id, user_id, token_hash, expires_at) VALUES ($1, $2, $3::uuid, $4, $5)`, session.ID, session.SessionID, session.UserID, session.TokenHash, session.ExpiresAt)
-	return err
+	userID, err := parseUUID(session.UserID)
+	if err != nil {
+		return err
+	}
+	return r.queries.CreateRefreshSession(ctx, dbmodel.CreateRefreshSessionParams{
+		ID: session.ID, SessionID: session.SessionID, UserID: userID, TokenHash: session.TokenHash,
+		ExpiresAt: pgtype.Timestamptz{Time: session.ExpiresAt, Valid: true},
+	})
 }
 
-func (r *PostgresRepository) GetActiveRefreshSessionByHash(ctx context.Context, hash string) (model.RefreshSession, error) {
-	var session model.RefreshSession
-	err := r.db.QueryRow(ctx, `SELECT id, session_id, user_id::text, token_hash, expires_at FROM refresh_sessions WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()`, hash).Scan(&session.ID, &session.SessionID, &session.UserID, &session.TokenHash, &session.ExpiresAt)
+func (r *PostgresRepository) GetActiveRefreshSessionByHash(ctx context.Context, tokenHash string) (model.RefreshSession, error) {
+	session, err := r.queries.GetActiveRefreshSessionByHash(ctx, tokenHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.RefreshSession{}, model.ErrUnauthorized
 	}
-	return session, err
+	if err != nil {
+		return model.RefreshSession{}, err
+	}
+	return model.RefreshSession{ID: session.ID, SessionID: session.SessionID, UserID: session.UserID, TokenHash: session.TokenHash, ExpiresAt: session.ExpiresAt.Time}, nil
 }
 
 func (r *PostgresRepository) RotateRefreshSession(ctx context.Context, oldHash string, replacement model.RefreshSession) error {
-	tx, err := r.db.Begin(ctx)
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var oldID string
-	err = tx.QueryRow(ctx, `SELECT id FROM refresh_sessions WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW() FOR UPDATE`, oldHash).Scan(&oldID)
+	queries := r.queries.WithTx(tx)
+	oldID, err := queries.GetActiveRefreshSessionForUpdate(ctx, oldHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.ErrUnauthorized
 	}
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO refresh_sessions (id, session_id, user_id, token_hash, expires_at) VALUES ($1, $2, $3::uuid, $4, $5)`, replacement.ID, replacement.SessionID, replacement.UserID, replacement.TokenHash, replacement.ExpiresAt); err != nil {
+	userID, err := parseUUID(replacement.UserID)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE refresh_sessions SET revoked_at = $1, replaced_by = $2 WHERE id = $3`, time.Now(), replacement.ID, oldID); err != nil {
+	if err := queries.CreateRefreshSession(ctx, dbmodel.CreateRefreshSessionParams{
+		ID: replacement.ID, SessionID: replacement.SessionID, UserID: userID, TokenHash: replacement.TokenHash,
+		ExpiresAt: pgtype.Timestamptz{Time: replacement.ExpiresAt, Valid: true},
+	}); err != nil {
+		return err
+	}
+	if err := queries.RevokeRefreshSession(ctx, dbmodel.RevokeRefreshSessionParams{ReplacedBy: pgtype.Text{String: replacement.ID, Valid: true}, ID: oldID}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
 
 func (r *PostgresRepository) RevokeRefreshSessionBySessionID(ctx context.Context, sessionID string) error {
-	_, err := r.db.Exec(ctx, `UPDATE refresh_sessions SET revoked_at = COALESCE(revoked_at, NOW()) WHERE session_id = $1`, sessionID)
-	return err
+	return r.queries.RevokeRefreshSessionBySessionID(ctx, sessionID)
 }
 
-type rowScanner interface{ Scan(...any) error }
-
-func (r *PostgresRepository) queryUser(ctx context.Context, query, value string) (model.User, error) {
-	u, err := scanUser(r.db.QueryRow(ctx, query, value))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.User{}, model.ErrUserNotFound
-	}
-	return u, err
-}
-
-func scanUser(row rowScanner) (model.User, error) {
-	var u model.User
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Age)
-	return u, err
-}
-
-func translateDBError(err error) error {
+func translatePostgresError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return fmt.Errorf("%w", model.ErrEmailTaken)

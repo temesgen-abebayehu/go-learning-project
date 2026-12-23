@@ -1,4 +1,4 @@
-package storage
+package repository
 
 import (
 	"context"
@@ -10,15 +10,15 @@ import (
 	"practice/internal/model"
 )
 
-type TransactionStorage struct {
+type TransactionRepository struct {
 	queries *db.Queries
 }
 
-func NewTransactionStorage(queries *db.Queries) model.ITransactionRepository {
-	return &TransactionStorage{queries: queries}
+func NewTransactionRepository(queries *db.Queries) model.ITransactionRepository {
+	return &TransactionRepository{queries: queries}
 }
 
-func (s *TransactionStorage) CreateTransaction(ctx context.Context, transaction model.Transaction) (model.Transaction, error) {
+func (s *TransactionRepository) CreateTransaction(ctx context.Context, transaction model.Transaction) (model.Transaction, error) {
 	userID, err := parseUUID(transaction.UserID)
 	if err != nil {
 		return model.Transaction{}, err
@@ -51,7 +51,7 @@ func (s *TransactionStorage) CreateTransaction(ctx context.Context, transaction 
 	}, nil
 }
 
-func (s *TransactionStorage) ListTransactions(ctx context.Context, userID string, query model.TransactionListQuery) (model.TransactionPage, error) {
+func (s *TransactionRepository) ListTransactions(ctx context.Context, userID string, query model.TransactionListQuery) (model.TransactionPage, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return model.TransactionPage{}, err
@@ -117,7 +117,7 @@ func (s *TransactionStorage) ListTransactions(ctx context.Context, userID string
 	}, nil
 }
 
-func (s *TransactionStorage) GetTransaction(ctx context.Context, userID, transactionID string) (model.Transaction, error) {
+func (s *TransactionRepository) GetTransaction(ctx context.Context, userID, transactionID string) (model.Transaction, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return model.Transaction{}, err
@@ -149,7 +149,7 @@ func (s *TransactionStorage) GetTransaction(ctx context.Context, userID, transac
 	}, nil
 }
 
-func (s *TransactionStorage) UpdateTransaction(ctx context.Context, userID string, transaction model.Transaction) (model.Transaction, error) {
+func (s *TransactionRepository) UpdateTransaction(ctx context.Context, userID string, transaction model.Transaction) (model.Transaction, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return model.Transaction{}, err
@@ -190,7 +190,7 @@ func (s *TransactionStorage) UpdateTransaction(ctx context.Context, userID strin
 	}, nil
 }
 
-func (s *TransactionStorage) DeleteTransaction(ctx context.Context, userID, transactionID string) error {
+func (s *TransactionRepository) DeleteTransaction(ctx context.Context, userID, transactionID string) error {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return err

@@ -1,4 +1,4 @@
-package storage
+package repository
 
 import (
 	"context"
@@ -12,15 +12,15 @@ import (
 	"practice/internal/model"
 )
 
-type CategoryStorage struct {
+type CategoryRepository struct {
 	queries *db.Queries
 }
 
-func NewCategoryStorage(queries *db.Queries) model.ICategoryRepository {
-	return &CategoryStorage{queries: queries}
+func NewCategoryRepository(queries *db.Queries) model.ICategoryRepository {
+	return &CategoryRepository{queries: queries}
 }
 
-func (s *CategoryStorage) CreateCategory(ctx context.Context, category model.Category) (model.Category, error) {
+func (s *CategoryRepository) CreateCategory(ctx context.Context, category model.Category) (model.Category, error) {
 	userID, err := parseUUID(category.UserID)
 	if err != nil {
 		return model.Category{}, translateCategoryDatabaseError(err)
@@ -41,7 +41,7 @@ func (s *CategoryStorage) CreateCategory(ctx context.Context, category model.Cat
 	}, nil
 }
 
-func (s *CategoryStorage) ListCategories(ctx context.Context, userID string) ([]model.Category, error) {
+func (s *CategoryRepository) ListCategories(ctx context.Context, userID string) ([]model.Category, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func (s *CategoryStorage) ListCategories(ctx context.Context, userID string) ([]
 	return categories, nil
 }
 
-func (s *CategoryStorage) GetCategory(ctx context.Context, userID, categoryID string) (model.Category, error) {
+func (s *CategoryRepository) GetCategory(ctx context.Context, userID, categoryID string) (model.Category, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return model.Category{}, translateCategoryDatabaseError(err)
@@ -91,7 +91,7 @@ func (s *CategoryStorage) GetCategory(ctx context.Context, userID, categoryID st
 	}, nil
 }
 
-func (s *CategoryStorage) UpdateCategory(ctx context.Context, userID string, category model.Category) (model.Category, error) {
+func (s *CategoryRepository) UpdateCategory(ctx context.Context, userID string, category model.Category) (model.Category, error) {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return model.Category{}, err
@@ -120,7 +120,7 @@ func (s *CategoryStorage) UpdateCategory(ctx context.Context, userID string, cat
 	}, nil
 }
 
-func (s *CategoryStorage) DeleteCategory(ctx context.Context, userID, categoryID string) error {
+func (s *CategoryRepository) DeleteCategory(ctx context.Context, userID, categoryID string) error {
 	parsedUserID, err := parseUUID(userID)
 	if err != nil {
 		return translateCategoryDatabaseError(err)
