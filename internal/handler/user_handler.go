@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/go-chi/chi/v5"
 	"practice/internal/dto"
 	"practice/internal/model"
 	"practice/internal/security"
@@ -15,11 +16,14 @@ import (
 const maxBodyBytes = 1 << 20
 
 type Handler struct {
-	svc      model.IUserService
-	auth     model.IAuthService
-	tokens   *security.TokenManager
-	sessions model.ISessionStore
-	log      *log.Logger
+	svc            model.IUserService
+	auth           model.IAuthService
+	categorySvc    model.ICategoryService
+	transactionSvc model.ITransactionService
+	analyticsSvc   model.IAnalyticsService
+	tokens         *security.TokenManager
+	sessions       model.ISessionStore
+	log            *log.Logger
 }
 
 func New(svc model.IUserService, logger *log.Logger) *Handler {
@@ -34,6 +38,14 @@ func NewWithAuth(svc model.IUserService, auth model.IAuthService, tokens *securi
 	h.auth = auth
 	h.tokens = tokens
 	h.sessions = sessions
+	return h
+}
+
+func NewWithFinance(svc model.IUserService, auth model.IAuthService, categorySvc model.ICategoryService, transactionSvc model.ITransactionService, analyticsSvc model.IAnalyticsService, tokens *security.TokenManager, sessions model.ISessionStore, logger *log.Logger) *Handler {
+	h := NewWithAuth(svc, auth, tokens, sessions, logger)
+	h.categorySvc = categorySvc
+	h.transactionSvc = transactionSvc
+	h.analyticsSvc = analyticsSvc
 	return h
 }
 
@@ -62,7 +74,7 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	u, err := h.svc.Get(r.Context(), r.PathValue("id"), actor)
+	u, err := h.svc.Get(r.Context(), chi.URLParam(r, "id"), actor)
 	if err != nil {
 		h.writeServiceError(w, r, err)
 		return
@@ -82,7 +94,7 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.svc.Update(r.Context(), r.PathValue("id"), req.ToModel(), actor)
+	updated, err := h.svc.Update(r.Context(), chi.URLParam(r, "id"), req.ToModel(), actor)
 	if err != nil {
 		h.writeServiceError(w, r, err)
 		return
@@ -96,7 +108,7 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	if err := h.svc.Delete(r.Context(), r.PathValue("id"), actor); err != nil {
+	if err := h.svc.Delete(r.Context(), chi.URLParam(r, "id"), actor); err != nil {
 		h.writeServiceError(w, r, err)
 		return
 	}

@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"practice/internal/config"
+	dbmodel "practice/internal/constant/model/db"
 	"practice/internal/handler"
 	"practice/internal/infrastructure"
 	"practice/internal/repository"
 	"practice/internal/security"
 	"practice/internal/service"
+	"practice/internal/storage"
 )
 
 func main() {
@@ -46,10 +48,17 @@ func main() {
 	repo := repository.NewPostgresRepository(db)
 	sessions := repository.NewRedisSessionStore(redisClient)
 	svc := service.NewUserService(repo, sessions)
+	queries := dbmodel.New(db)
+	categoryStorage := storage.NewCategoryStorage(queries)
+	transactionStorage := storage.NewTransactionStorage(queries)
+	analyticsStorage := storage.NewAnalyticsStorage(queries)
+	categoryService := service.NewCategoryService(categoryStorage)
+	transactionService := service.NewTransactionService(transactionStorage, categoryStorage)
+	analyticsService := service.NewAnalyticsService(analyticsStorage)
 	refreshes := repo
 	tokens := security.NewTokenManager(cfg.JWTSecret, cfg.JWTIssuer, cfg.JWTExpiration)
 	auth := service.NewAuthService(repo, sessions, refreshes, security.NewPasswordHasher(0), tokens, cfg.SessionTTL)
-	h := handler.NewWithAuth(svc, auth, tokens, sessions, logger)
+	h := handler.NewWithFinance(svc, auth, categoryService, transactionService, analyticsService, tokens, sessions, logger)
 
 	srv := &http.Server{Handler: h.Routes()}
 

@@ -28,6 +28,12 @@ func statusFor(err error) int {
 	switch {
 	case errors.Is(err, model.ErrUserNotFound):
 		return http.StatusNotFound
+	case errors.Is(err, model.ErrCategoryNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, model.ErrCategoryNameTaken):
+		return http.StatusConflict
+	case errors.Is(err, model.ErrTransactionNotFound):
+		return http.StatusNotFound
 	case errors.Is(err, model.ErrEmailTaken):
 		return http.StatusConflict
 	case errors.Is(err, model.ErrInvalidInput):

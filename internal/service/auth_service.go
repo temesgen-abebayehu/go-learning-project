@@ -13,8 +13,6 @@ import (
 	"practice/internal/model"
 )
 
-var _ model.IAuthService = (*AuthService)(nil)
-
 type IPasswordHasher interface {
 	Hash(string) (string, error)
 	Compare(string, string) bool
@@ -33,7 +31,7 @@ type AuthService struct {
 	sessionTTL time.Duration
 }
 
-func NewAuthService(repo model.IUserRepository, sessions model.ISessionStore, refreshes model.IRefreshTokenStore, hasher IPasswordHasher, tokens ITokenManager, sessionTTL time.Duration) *AuthService {
+func NewAuthService(repo model.IUserRepository, sessions model.ISessionStore, refreshes model.IRefreshTokenStore, hasher IPasswordHasher, tokens ITokenManager, sessionTTL time.Duration) model.IAuthService {
 	return &AuthService{repo: repo, sessions: sessions, refreshes: refreshes, hasher: hasher, tokens: tokens, sessionTTL: sessionTTL}
 }
 

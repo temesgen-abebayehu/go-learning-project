@@ -8,14 +8,12 @@ import (
 	"practice/internal/model"
 )
 
-var _ model.IUserService = (*UserService)(nil)
-
 type UserService struct {
 	repo     model.IUserRepository
 	sessions model.ISessionStore
 }
 
-func NewUserService(repo model.IUserRepository, sessions model.ISessionStore) *UserService {
+func NewUserService(repo model.IUserRepository, sessions model.ISessionStore) model.IUserService {
 	return &UserService{repo: repo, sessions: sessions}
 }
 

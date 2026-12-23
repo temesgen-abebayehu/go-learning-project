@@ -145,3 +145,29 @@ Authentication Middleware
  PostgreSQL
 
 with Redis handling JWT based authentication sessions/tokens.
+
+
+
+Task 3: Expense Tracking Feature
+Objective: Extend the existing User API to support income and expense management.
+Technologies: Go, Chi, PostgreSQL, SQLC, pgx.
+
+Required Implementation
+1.Design PostgreSQL tables for transactions and categories.
+2.Implement income and expense CRUD APIs.
+3.Implement category management.
+4.Add transaction filtering by date, category, and type.
+5.Implement pagination and sorting.
+6.Enforce transaction ownership so users can only access their own records.
+7.Implement basic financial analytics:
+ - Total income.
+ - Total expenses.
+ - Current balance.
+ - Spending by category.
+
+Intermediate Exercises (optional)
+ - Daily, weekly, and monthly financial summaries.
+ - More advanced filtering and analytics.
+ - Database indexing and query optimization.
+
+Expected Deliverable: A working Expense Tracker API with database persistence, validation, and ownership checks.
